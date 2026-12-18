@@ -420,11 +420,45 @@ impl<T: Timeout> Processor<T> {
     }
 }
 
+/// Create performers without support for DEC Private Mode 2026.
+///
+/// All created performer instances share the same sync state.
+pub struct UnsyncedPerformer {
+    state: ProcessorState<DisabledTimeout>,
+}
+
+impl UnsyncedPerformer {
+    pub fn new() -> Self {
+        UnsyncedPerformer { state: ProcessorState::default() }
+    }
+
+    /// Create a performer backed by the given handler.
+    pub fn with_handler<'a, H: Handler>(
+        &'a mut self,
+        handler: &'a mut H,
+    ) -> Performer<'a, H, DisabledTimeout> {
+        Performer::new(&mut self.state, handler)
+    }
+}
+
+/// No-op `Timeout`.
+#[derive(Default)]
+pub struct DisabledTimeout {}
+impl Timeout for DisabledTimeout {
+    fn set_timeout(&mut self, _duration: Duration) {}
+
+    fn clear_timeout(&mut self) {}
+
+    fn pending_timeout(&self) -> bool {
+        false
+    }
+}
+
 /// Helper type that implements `crate::Perform`.
 ///
 /// Processor creates a Performer when running advance and passes the Performer
 /// to `crate::Parser`.
-struct Performer<'a, H: Handler, T: Timeout> {
+pub struct Performer<'a, H: Handler, T: Timeout> {
     state: &'a mut ProcessorState<T>,
     handler: &'a mut H,
 
@@ -435,7 +469,7 @@ struct Performer<'a, H: Handler, T: Timeout> {
 impl<'a, H: Handler + 'a, T: Timeout> Performer<'a, H, T> {
     /// Create a performer.
     #[inline]
-    pub fn new<'b>(state: &'b mut ProcessorState<T>, handler: &'b mut H) -> Performer<'b, H, T> {
+    fn new<'b>(state: &'b mut ProcessorState<T>, handler: &'b mut H) -> Performer<'b, H, T> {
         Performer { state, handler, terminated: Default::default() }
     }
 }
